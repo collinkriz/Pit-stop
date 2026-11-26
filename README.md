@@ -1,6 +1,6 @@
 # Pit Stop
 
-Find food along a drive and see how much time each stop **adds to the trip**: the drive off the freeway, to the restaurant, and back to your route (not time spent eating).
+Find food or gas along a drive and see how much time each stop **adds to the trip**: the drive off the freeway, to the stop, and back to your route.
 
 ## How it works
 1. Google **Routes API** gets your A→B route and its drive time.
@@ -27,10 +27,10 @@ Before the key is set up you can still see the app with sample data: add `?demo`
 
 ## Using it
 - Tap ◎ to start from where you are right now (best mid-trip).
-- Pick a chip (Taco Bell, Culver's…) or leave it on "Any restaurant".
-- **Max add** hides anything that would cost more than 5 / 10 / 15 min.
-- **Least detour** vs **Next up** (soonest along the route).
-- **Go with stop** opens Google Maps with the restaurant added as a stop.
+- Flip between **Food** and **Gas**. Leave the search blank for everything, or type a name (Taco Bell, Costco…).
+- Gas mode shows Google's latest pump prices (regular + diesel) and adds a **Cheapest gas** sort.
+- Sort by **Least detour**, **Coming up first**, or (gas) **Cheapest gas**.
+- **Add stop & go** opens Google Maps with that stop added to your route.
 
 ## Cost
 Each search makes one Routes call plus up to three Places calls. Google gives a monthly free allowance for each API, so personal use should stay at or near $0. Setting a budget alert in Google Cloud is a good idea.

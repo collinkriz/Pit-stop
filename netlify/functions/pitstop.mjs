@@ -10,6 +10,10 @@ const ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes";
 const PLACES_URL = "https://places.googleapis.com/v1/places:searchText";
 const MAX_PAGES = 3; // up to 60 results
 
+// Google money object → number (e.g. { units: "3", nanos: 290000000 } → 3.29)
+const money = (m) => (m ? Number(m.units || 0) + (m.nanos || 0) / 1e9 : null);
+const FUEL_KEYS = { REGULAR_UNLEADED: "regular", MIDGRADE: "midgrade", PREMIUM: "premium", DIESEL: "diesel", E85: "e85" };
+
 const secs = (s) => parseInt(String(s || "0").replace("s", ""), 10) || 0;
 
 const json = (obj, status = 200) =>
@@ -72,10 +76,11 @@ export default async (req) => {
   let body;
   try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400); }
   const { origin, destination } = body;
-  const query = (body.query || "").trim() || "restaurants";
+  const gas = body.mode === "gas";
+  const query = (body.query || "").trim() || (gas ? "gas station" : "restaurants");
   const queries = (Array.isArray(body.queries) ? body.queries : [query])
     .map((q) => String(q).trim()).filter(Boolean).slice(0, 4);
-  if (!queries.length) queries.push("restaurants");
+  if (!queries.length) queries.push(gas ? "gas station" : "restaurants");
   if (!origin || !destination) return json({ error: "Need a start and a destination." }, 400);
 
   // 1) The base route
@@ -133,6 +138,7 @@ export default async (req) => {
             "places.primaryTypeDisplayName",
             "places.primaryType",
             "places.types",
+            ...(gas ? ["places.fuelOptions"] : []),
             "routingSummaries",
             "nextPageToken",
           ].join(","),
@@ -140,6 +146,8 @@ export default async (req) => {
         body: JSON.stringify({
           textQuery,
           pageSize: 20,
+          // Gas mode: only real gas stations, even for brand searches like "Costco"
+          ...(gas ? { includedType: "gas_station", strictTypeFiltering: true } : {}),
           ...(pageToken ? { pageToken } : {}),
           searchAlongRouteParameters: { polyline: { encodedPolyline: encoded } },
           routingParameters: {
@@ -163,6 +171,13 @@ export default async (req) => {
         const toSecs = secs(legs[0].duration);
         const fromSecs = secs(legs[1].duration);
         const lat = p.location.latitude, lng = p.location.longitude;
+        let fuel = null;
+        for (const f of p.fuelOptions?.fuelPrices || []) {
+          const k = FUEL_KEYS[f.type], price = money(f.price);
+          if (!k || !price) continue;
+          fuel = fuel || {};
+          fuel[k] = { price, updated: f.updateTime || null };
+        }
         results.push({
           id: p.id,
           name: p.displayName?.text || "Unknown",
@@ -175,6 +190,7 @@ export default async (req) => {
           ratingCount: p.userRatingCount ?? 0,
           openNow: p.currentOpeningHours?.openNow ?? null,
           mapsUri: p.googleMapsUri || "",
+          fuel,
           reachSecs: toSecs,                                     // when you'd hit it
           reachMiles: (legs[0].distanceMeters || 0) / 1609.34,
           detourSecs: Math.max(0, toSecs + fromSecs - baseSecs), // time added to trip
@@ -203,6 +219,7 @@ export default async (req) => {
       polyline: encoded,
     },
     query,
+    mode: gas ? "gas" : "food",
     places: results,
   });
 };

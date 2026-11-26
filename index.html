@@ -104,8 +104,8 @@
   .search .ibtn { width: 34px; height: 34px; }
   .search .ibtn[hidden] { display: none; }
   .search .goq { background: var(--blue); color: #fff; }
-  .seg { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--field); border-radius: 10px; padding: 2px; margin-top: 10px; }
-  .seg button { border: 0; background: none; color: var(--text); font-size: 13.5px; font-weight: 500; padding: 7px 2px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .seg { display: grid; grid-template-columns: repeat(2, 1fr); background: var(--field); border-radius: 10px; padding: 2px; margin-top: 10px; }
+  .seg button { display: flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: none; color: var(--text); font-size: 14px; font-weight: 500; padding: 7px 2px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
   .seg button.on { background: var(--sheet); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.14); }
   @media (prefers-color-scheme: dark) { .seg button.on { background: #48484a; } }
 
@@ -139,7 +139,8 @@
   .detour { border-radius: 10px; text-align: center; padding: 6px 0 5px; line-height: 1; }
   .detour b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
   .detour span { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
-  .stopfig { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .meta .price { font-weight: 600; color: var(--text); }
+  .meta .cheap { color: var(--good); }
   .t-good { color: var(--good); background: var(--good-bg); }
   .t-ok { color: var(--ok); background: var(--ok-bg); }
   .t-bad { color: var(--bad); background: var(--bad-bg); }
@@ -213,7 +214,7 @@
   .me-dot { position: absolute; width: 18px; height: 18px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--blue); border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(26,115,232,.2), 0 1px 3px rgba(0,0,0,.3); }
   .start-dot { position: absolute; width: 16px; height: 16px; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; border: 4px solid var(--route); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
 </style>
-<style id="lu-stamp">#body::after{content:"Last updated Nov 6, 2026, 11:46 PM EST";display:block;font:500 11px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.02em;text-align:center;opacity:.55;padding:20px 16px 12px}</style>
+<style id="lu-stamp">#body::after{content:"Last updated Nov 26, 2026, 10:15 AM EST";display:block;font:500 11px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.02em;text-align:center;opacity:.55;padding:20px 16px 12px}</style>
 </head>
 <body>
 
@@ -268,12 +269,8 @@
   const fromEl = $("from"), toEl = $("to"), queryEl = $("query"), bodyEl = $("body");
   const sheet = $("sheet"), sheetTop = $("sheetTop"), topcard = $("topcard");
 
-  // ---------- Service style + typical time at the stop ----------
-  const STYLES = {
-    drive: { label: "Drive-thru", short: "Drive-thru", mins: 5 },
-    quick: { label: "Counter", short: "Counter", mins: 15 },
-    sit:   { label: "Sit-down", short: "Sit-down", mins: 45 },
-  };
+  // ---------- Service style (food) ----------
+  const STYLES = { drive: "Drive-thru", quick: "Counter", sit: "Sit-down" };
   const norm = (s) => String(s || "").toLowerCase().replace(/[’'`.]/g, "").replace(/&/g, "and");
   const DRIVE_CHAINS = ["mcdonalds","taco bell","wendys","burger king","chick-fil-a","chick fil a","culvers","arbys","sonic","dunkin","starbucks","tim hortons","popeyes","kfc","jack in the box","in-n-out","in n out","whataburger","del taco","checkers","rallys","hardees","carls jr","white castle","zaxbys","raising canes","dairy queen","taco johns","krispy kreme","biggby","dutch bros","bojangles","churchs","long john silver","steak n shake","freddys","aandw","a and w","wienerschnitzel","portillos","panda express","jimmy johns","del taco","captain ds","krystal","biscuitville","tropical smoothie"];
   const QUICK_CHAINS = ["subway","chipotle","panera","qdoba","five guys","jersey mikes","firehouse subs","potbelly","noodles and company","shake shack","moes","wingstop","little caesars","dominos","papa johns","cava","sweetgreen","mod pizza","blaze pizza","qdoba","jets pizza","penn station","au bon pain","einstein","bruegger"];
@@ -290,18 +287,35 @@
     else s = "sit";
     return (p._style = s);
   }
-  const stopMins = (p) => STYLES[styleOf(p)].mins;
   const kind = (p) => {
     const t = String(p.type || "").replace(/ restaurant$/i, "");
     return t && !/^restaurant$/i.test(t) ? t : "";
   };
 
-  const SORTS = [["detour", "Least detour"], ["total", "Least total time"], ["soonest", "Coming up first"]];
+  // ---------- Modes: food or gas ----------
+  const MODES = {
+    food: { label: "Food", find: "Find food stops", title: "Food on the way", noun: "stop", placeholder: "Any restaurant, or e.g. Taco Bell",
+            icon: '<path d="M7 2v8a2 2 0 0 0 2 2v10M5 2v6M9 2v6M17 22V2c-2.5 1-4 4-4 8h4"/>' },
+    gas:  { label: "Gas", find: "Find gas", title: "Gas on the way", noun: "station", placeholder: "Any gas station, or e.g. Costco",
+            icon: '<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11M15 8l3 2v8a1.5 1.5 0 0 0 3 0V8l-3-3"/>' },
+  };
+  const SORTS = {
+    food: [["detour", "Least detour"], ["soonest", "Coming up first"]],
+    gas:  [["detour", "Least detour"], ["cheapest", "Cheapest gas"], ["soonest", "Coming up first"]],
+  };
+  const sortsNow = () => SORTS[state.mode];
+  const regular = (p) => p.fuel?.regular?.price ?? null;
+  const $$ = (n) => "$" + n.toFixed(2);
+  const ago = (iso) => {
+    if (!iso) return "";
+    const h = (Date.now() - new Date(iso)) / 36e5;
+    return h < 1 ? "updated <1 hr ago" : h < 48 ? `updated ${Math.round(h)} hr ago` : `updated ${Math.round(h / 24)} days ago`;
+  };
   const FAR_MIN = 20; // detours longer than this are tucked away
 
   const state = {
     here: null, data: null, demo: false, sel: null, sheet: "half",
-    style: "all", sort: "detour", showFar: false,
+    mode: "food", sort: "detour", showFar: false,
   };
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem("pitstop." + k)); } catch { return null; } },
@@ -449,15 +463,24 @@
   window.addEventListener("resize", () => setSheet(state.sheet));
 
   // ================= INPUTS =================
-  const SEG = [["all", "All"], ["drive", "Drive-thru"], ["quick", "Counter"], ["sit", "Sit-down"]];
   function renderSeg() {
-    $("seg").innerHTML = SEG.map(([k, l]) => `<button type="button" data-k="${k}" class="${state.style === k ? "on" : ""}">${l}</button>`).join("");
+    $("seg").innerHTML = Object.entries(MODES).map(([k, m]) =>
+      `<button type="button" role="tab" data-k="${k}" class="${state.mode === k ? "on" : ""}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${m.icon}</svg>${m.label}</button>`).join("");
+    queryEl.placeholder = MODES[state.mode].placeholder;
+    if (!$("find").disabled) $("findLabel").textContent = MODES[state.mode].find;
+  }
+  function setMode(k) {
+    if (k === state.mode) return;
+    state.mode = k; store.set("mode", k);
+    if (!sortsNow().some(([v]) => v === state.sort)) state.sort = "detour";
+    queryEl.value = ""; syncQ();
+    renderSeg();
+    if (state.demo) showDemo();
+    else if (state.data) search();      // same route, new kind of stop
+    else showIntro();
   }
   $("seg").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-k]"); if (!b) return;
-    state.style = b.dataset.k; store.set("style", state.style);
-    renderSeg();
-    if (state.data) rerender();
+    const b = e.target.closest("[data-k]"); if (b) setMode(b.dataset.k);
   });
   const syncQ = () => { $("clearQ").hidden = !queryEl.value.trim(); };
   queryEl.addEventListener("input", syncQ);
@@ -497,7 +520,8 @@
 
   // ================= SEARCH =================
   // A blank search covers everything: sit-down, fast food and drive-thrus
-  const searchTerms = () => queryEl.value.trim() ? [queryEl.value.trim()] : ["restaurants", "fast food", "drive thru"];
+  const searchTerms = () => queryEl.value.trim() ? [queryEl.value.trim()]
+    : state.mode === "gas" ? ["gas station"] : ["restaurants", "fast food", "drive thru"];
 
   async function search() {
     const origin = state.here || fromEl.value.trim();
@@ -515,7 +539,7 @@
     try {
       const res = await fetch("/api/pitstop", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ origin, destination, queries: searchTerms() }),
+        body: JSON.stringify({ origin, destination, mode: state.mode, queries: searchTerms() }),
       });
       const data = await res.json().catch(() => ({ error: "The server sent back something unexpected." }));
       if (!res.ok || data.error) throw new Error(data.error || `Request failed (${res.status})`);
@@ -524,7 +548,7 @@
     } catch (err) {
       showError(err.message === "Failed to fetch" ? "Couldn't reach the server. Are you online?" : err.message, true);
     } finally {
-      $("find").disabled = false; $("findLabel").textContent = "Find food stops";
+      $("find").disabled = false; $("findLabel").textContent = MODES[state.mode].find;
     }
   }
 
@@ -534,40 +558,42 @@
     drawRoute(); renderResults(); fitRoute(false);
   }
 
-  const totalSecs = (p) => p.detourSecs + stopMins(p) * 60;
   function sorted(list) {
+    const price = (p) => regular(p) ?? Infinity; // no price → bottom
     return list.sort((a, b) =>
       state.sort === "detour" ? a.detourSecs - b.detourSecs || a.reachSecs - b.reachSecs :
-      state.sort === "total" ? totalSecs(a) - totalSecs(b) || a.reachSecs - b.reachSecs :
+      state.sort === "cheapest" ? price(a) - price(b) || a.detourSecs - b.detourSecs :
       a.reachSecs - b.reachSecs);
   }
 
   function renderResults() {
     const d = state.data;
-    const ofStyle = (d.places || []).filter((p) => state.style === "all" || styleOf(p) === state.style);
-    const near = ofStyle.filter((p) => detourMin(p) <= FAR_MIN);
-    const far = ofStyle.length - near.length;
-    const list = sorted(state.showFar ? ofStyle.slice() : near);
+    const all = d.places || [];
+    const near = all.filter((p) => detourMin(p) <= FAR_MIN);
+    const far = all.length - near.length;
+    const list = sorted(state.showFar ? all.slice() : near);
+    const prices = list.map(regular).filter((x) => x != null);
+    state.cheapest = prices.length > 1 ? Math.min(...prices) : null;
     const toLabel = state.demo ? "Grand Rapids" : shorten(toEl.value);
     const what = queryEl.value.trim();
-    const styleWord = state.style === "all" ? "" : SEG.find(([k]) => k === state.style)[1].toLowerCase() + " ";
-    const sortLabel = SORTS.find(([v]) => v === state.sort)[1];
+    const noun = MODES[state.mode].noun;
+    const sortLabel = (sortsNow().find(([v]) => v === state.sort) || sortsNow()[0])[1];
 
     bodyEl.innerHTML = `
       <div class="results-head">
         <div class="summary">
           <div class="sum-text">
-            <div class="sum-main">${state.demo ? `<span class="demo-tag">DEMO</span>` : ""}${list.length} ${esc(styleWord)}${what ? esc(what) + " " : ""}stop${list.length === 1 ? "" : "s"}</div>
+            <div class="sum-main">${state.demo ? `<span class="demo-tag">DEMO</span>` : ""}${list.length} ${what ? esc(what) + " " : state.mode === "gas" ? "gas " : ""}${noun}${list.length === 1 ? "" : "s"}</div>
             <div class="sum-side">${fmtDur(d.route.durationSecs)} drive to ${esc(toLabel)}</div>
           </div>
           <label class="sort"><span>${sortLabel}</span>
-            <select id="sortSel" aria-label="Sort">${SORTS.map(([v, l]) => `<option value="${v}"${v === state.sort ? " selected" : ""}>${l}</option>`).join("")}</select>
+            <select id="sortSel" aria-label="Sort">${sortsNow().map(([v, l]) => `<option value="${v}"${v === state.sort ? " selected" : ""}>${l}</option>`).join("")}</select>
           </label>
         </div>
       </div>
-      ${list.length ? `<ul class="list" id="list">${list.map(row).join("")}</ul>` : emptyNote(ofStyle.length, d.places?.length || 0)}
+      ${list.length ? `<ul class="list" id="list">${list.map(row).join("")}</ul>` : emptyNote(all.length)}
       ${far && !state.showFar ? `<button class="pill more-far" id="showFar">Show ${far} more (over ${FAR_MIN} min detour)</button>` : ""}
-      ${list.length ? `<div class="foot">Time at stop is an estimate: drive-thru ~${STYLES.drive.mins} min, counter ~${STYLES.quick.mins}, sit-down ~${STYLES.sit.mins}.</div>` : ""}`;
+      ${list.length && state.mode === "gas" ? `<div class="foot">Gas prices come from Google and can lag behind the pump. Stations with no price sort last.</div>` : ""}`;
 
     $("sortSel").onchange = (e) => { state.sort = e.target.value; store.set("sort", state.sort); rerender(); };
     $("showFar")?.addEventListener("click", () => { state.showFar = true; rerender(); });
@@ -575,32 +601,30 @@
       if (e.target.closest("a")) return;
       const r = e.target.closest(".row"); if (r) select(r.dataset.id);
     });
-    bodyEl.querySelector("[data-all]")?.addEventListener("click", () => { state.style = "all"; renderSeg(); rerender(); });
     state.list = list;
     drawPins(list);
   }
   const rerender = () => { closeCard(false); const keep = bodyEl.scrollTop; renderResults(); bodyEl.scrollTop = keep; };
 
-  function emptyNote(styleCount, total) {
+  function emptyNote(total) {
     if (!total) return `<div class="state"><strong>Nothing found along this route</strong>Try a different search.</div>`;
-    if (!styleCount) return `<div class="state"><strong>No ${SEG.find(([k]) => k === state.style)[1].toLowerCase()} spots found</strong>${total} other stop${total === 1 ? "" : "s"} along the way.<br><button class="pill" data-all>Show all</button></div>`;
     return `<div class="state"><strong>Nothing within ${FAR_MIN} min of your route</strong></div>`;
   }
 
   function row(p) {
-    const m = detourMin(p), t = tier(m), st = styleOf(p), sm = stopMins(p);
+    const m = detourMin(p), t = tier(m), gas = state.mode === "gas";
     const off = p.offRouteMiles < 0.15 ? "on route" : `${p.offRouteMiles.toFixed(1)} mi off`;
-    const k = kind(p);
-    const line1 = [`<span class="style-tag">${STYLES[st].short}</span>`, k ? esc(k) : "", p.rating ? `★ ${p.rating.toFixed(1)}` : "", p.openNow === false ? `<span class="closed">Closed</span>` : ""].filter(Boolean).join(" · ");
+    const k = kind(p), reg = regular(p);
+    const lead = gas
+      ? (reg != null ? `<span class="price${reg === state.cheapest ? " cheap" : ""}">Regular ${$$(reg)}</span>${p.fuel?.diesel ? ` · Diesel ${$$(p.fuel.diesel.price)}` : ""}` : "No price listed")
+      : [`<span class="style-tag">${STYLES[styleOf(p)]}</span>`, k ? esc(k) : ""].filter(Boolean).join(" · ");
+    const line1 = [lead, p.rating ? `★ ${p.rating.toFixed(1)}` : "", p.openNow === false ? `<span class="closed">Closed</span>` : ""].filter(Boolean).join(" · ");
     const line2 = `${fmtDur(p.reachSecs)} ahead · <span class="${p.offRouteMiles > 3 ? "warn" : ""}">${off}</span>`;
     return `
       <li class="row" data-id="${esc(p.id)}">
         <div class="row-main">
           <div class="figs">
             <div class="detour t-${t}"><b>+${m}</b><span>drive</span></div>
-            <div class="stopfig" title="Estimated time at the stop">
-~${sm} stop
-            </div>
           </div>
           <div class="row-text">
             <div class="name">${esc(p.name)}</div>
@@ -631,11 +655,11 @@
   function renderCard(p) {
     const list = state.list || [];
     const i = list.findIndex((x) => x.id === p.id);
-    const m = detourMin(p), t = tier(m), st = styleOf(p), sm = stopMins(p);
+    const m = detourMin(p), t = tier(m), gas = state.mode === "gas";
     const k = kind(p);
     const sub = [
-      `<span class="style-tag">${STYLES[st].label}</span>`,
-      k ? esc(k) : "",
+      gas ? "" : `<span class="style-tag">${STYLES[styleOf(p)]}</span>`,
+      gas ? "" : k ? esc(k) : "",
       p.rating ? `★ ${p.rating.toFixed(1)}${p.ratingCount ? ` (${p.ratingCount.toLocaleString()})` : ""}` : "",
       p.openNow === true ? `<span class="open">Open</span>` : p.openNow === false ? `<span class="closed">Closed now</span>` : "",
     ].filter(Boolean).join(" · ");
@@ -658,8 +682,7 @@
         <div class="stats">
           <div class="stat t-${t}"><span>Detour</span><b>+${m} min</b><small>${off}</small></div>
           <div class="stat"><span>${fromWho}</span><b>${fmtDur(p.reachSecs)}</b><small>${Math.round(p.reachMiles)} mi down the road</small></div>
-          <div class="stat"><span>Time there</span><b>~${sm} min</b><small>${STYLES[st].label} estimate</small></div>
-          <div class="stat"><span>Total added</span><b>+${m + sm} min</b><small>to your ${fmtDur(state.data.route.durationSecs)} trip</small></div>
+          ${gas ? fuelStats(p) : ""}
         </div>
 
         <a class="bigbtn" href="${esc(navLink(p))}" target="_blank" rel="noopener">
@@ -688,6 +711,14 @@
     });
   }
 
+  function fuelStats(p) {
+    const f = p.fuel || {};
+    const shown = [["regular", "Regular"], ["diesel", "Diesel"], ["premium", "Premium"], ["midgrade", "Midgrade"]].filter(([k]) => f[k]).slice(0, 2);
+    if (!shown.length) return `<div class="stat" style="grid-column: 1 / -1"><span>Gas price</span><b>—</b><small>Google doesn't have a price for this one</small></div>`;
+    return shown.map(([k, l]) => `<div class="stat${k === "regular" && f[k].price === state.cheapest ? " t-good" : ""}"><span>${l}</span><b>${$$(f[k].price)}</b><small>${k === "regular" && f[k].price === state.cheapest ? "Cheapest · " : ""}${ago(f[k].updated)}</small></div>`).join("")
+      + (shown.length === 1 ? `<div class="stat" style="visibility:hidden"></div>` : "");
+  }
+
   function closeCard(redraw = true) {
     if (!state.sel) return;
     state.sel = null;
@@ -710,8 +741,10 @@
   function showIntro() {
     bodyEl.innerHTML = `
       <div class="intro">
-        <h1>Food on the way</h1>
-        <p>Set your route and search, or leave the search blank to see everything. Each stop shows the drive time it adds, plus about how long you'll spend there.</p>
+        <h1>${MODES[state.mode].title}</h1>
+        <p>${state.mode === "gas"
+          ? "Set your route and search, or leave the search blank to see every station. Each one shows the drive time it adds and the latest gas price Google has."
+          : "Set your route and search, or leave the search blank to see everything. Each stop shows the drive time it adds to your trip."}</p>
         <button class="linkbtn" id="demoBtn">See a demo →</button>
       </div>`;
     $("demoBtn").onclick = showDemo;
@@ -742,8 +775,24 @@
     const route = [[42.3314,-83.0458],[42.36,-83.12],[42.40,-83.20],[42.44,-83.33],[42.4806,-83.4755],[42.51,-83.62],[42.5295,-83.7802],[42.57,-83.95],[42.62,-84.10],[42.68,-84.35],[42.7325,-84.5555],[42.80,-84.73],[42.8692,-84.9030],[42.90,-85.10],[42.93,-85.30],[42.95,-85.50],[42.9634,-85.6681]];
     const P = (id, name, type, primaryType, address, lat, lng, reachMin, reachMi, dm, off, rating, count, open) =>
       ({ id, name, type, primaryType, types: [primaryType], address, lat, lng, reachSecs: reachMin * 60, reachMiles: reachMi, detourSecs: dm * 60, offRouteMiles: off, rating, ratingCount: count, openNow: open });
-    state.data = {
-      route: { durationSecs: 151 * 60, miles: 158, start: { lat: 42.3314, lng: -83.0458 }, end: { lat: 42.9634, lng: -85.6681 }, points: route },
+    const hrsAgo = (h) => new Date(Date.now() - h * 36e5).toISOString();
+    const G = (id, name, address, lat, lng, reachMin, reachMi, dm, off, rating, count, reg, diesel, prem, h) =>
+      ({ ...P(id, name, "Gas station", "gas_station", address, lat, lng, reachMin, reachMi, dm, off, rating, count, true),
+         fuel: reg == null ? null : { regular: { price: reg, updated: hrsAgo(h) }, ...(diesel ? { diesel: { price: diesel, updated: hrsAgo(h) } } : {}), ...(prem ? { premium: { price: prem, updated: hrsAgo(h) } } : {}) } });
+    const routeInfo = { durationSecs: 151 * 60, miles: 158, start: { lat: 42.3314, lng: -83.0458 }, end: { lat: 42.9634, lng: -85.6681 }, points: route };
+    state.data = state.mode === "gas" ? {
+      route: routeInfo,
+      places: [
+        G("g1", "Speedway", "Novi Rd & I-96, Novi, MI", 42.4785, -83.4760, 31, 28, 2, 0.1, 3.6, 410, 3.09, 3.79, 3.89, 3),
+        G("g2", "Costco Gas Station", "Grand River Ave, Brighton, MI", 42.5320, -83.7650, 46, 45, 6, 0.9, 4.6, 920, 2.89, 3.59, 3.49, 5),
+        G("g3", "Meijer Express", "Grand River Ave, Howell, MI", 42.6070, -83.9350, 58, 58, 3, 0.4, 4.2, 330, 2.99, 3.69, 3.79, 2),
+        G("g4", "Shell", "Saginaw Hwy, Lansing, MI", 42.7540, -84.5880, 79, 87, 5, 1.2, 3.9, 210, 3.19, 3.85, 3.99, 8),
+        G("g5", "Marathon", "Grand River Ave, Portland, MI", 42.8710, -84.9040, 98, 112, 2, 0.2, 4.0, 150, 3.05, null, 3.75, 20),
+        G("g6", "Sunoco", "Grand River Ave, Webberville, MI", 42.6650, -84.1730, 64, 66, 3, 0.3, 3.5, 95, null, null, null, 0),
+        G("g7", "BP", "Lansing Rd, Lansing, MI", 42.7010, -84.6280, 81, 90, 14, 3.9, 3.7, 180, 2.95, 3.65, 3.85, 12),
+      ],
+    } : {
+      route: routeInfo,
       places: [
         P("d1", "Taco Bell", "Mexican restaurant", "mexican_restaurant", "I-96 & Novi Rd, Novi, MI", 42.4790, -83.4740, 31, 28, 3, 0.2, 3.9, 1820, true),
         P("d2", "Culver's", "Hamburger restaurant", "hamburger_restaurant", "Grand River Ave, Brighton, MI", 42.5360, -83.7700, 47, 46, 4, 0.6, 4.5, 2210, true),
@@ -763,7 +812,8 @@
   const last = store.get("last");
   if (last) { fromEl.value = last.from || ""; toEl.value = last.to || ""; queryEl.value = last.query || ""; }
   const savedSort = store.get("sort"); if (savedSort) state.sort = savedSort;
-  const savedStyle = store.get("style"); if (SEG.some(([k]) => k === savedStyle)) state.style = savedStyle;
+  const savedMode = store.get("mode"); if (MODES[savedMode]) state.mode = savedMode;
+  if (!sortsNow().some(([v]) => v === state.sort)) state.sort = "detour";
   renderSeg(); syncQ(); showIntro(); setSheet("half");
   if (new URLSearchParams(location.search).has("demo")) showDemo();
 })();
